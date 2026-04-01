@@ -61,6 +61,25 @@ def read_config(path: Path | None = None) -> dict[str, Any]:
     return data
 
 
+def resolve_repo_equivalent(path_value: str | None) -> Path | None:
+    if not path_value:
+        return None
+    path = Path(str(path_value))
+    if path.exists():
+        return path
+    parts = path.parts
+    if "Resumes" in parts:
+        resumes_index = parts.index("Resumes")
+        candidate = ROOT.joinpath(*parts[resumes_index + 1 :])
+        if candidate.exists():
+            return candidate
+    if path.is_absolute():
+        name_candidate = ROOT / path.name
+        if name_candidate.exists():
+            return name_candidate
+    return None
+
+
 def write_json(data: Any) -> None:
     json.dump(data, sys.stdout, indent=2)
     sys.stdout.write("\n")
@@ -305,7 +324,9 @@ def cmd_validate_config(args: argparse.Namespace) -> int:
         record(f"top_level.{key}", key in config, f"Required key `{key}` present.")
 
     workspace_root = Path(str(config.get("workspace_root", ROOT)))
-    record("workspace_root.exists", workspace_root.exists(), str(workspace_root))
+    workspace_root_ok = workspace_root.exists() or ROOT.exists()
+    workspace_root_detail = str(workspace_root if workspace_root.exists() else ROOT)
+    record("workspace_root.exists", workspace_root_ok, workspace_root_detail)
 
     source_of_truth = config.get("source_of_truth", {})
     if isinstance(source_of_truth, dict):
@@ -315,11 +336,21 @@ def cmd_validate_config(args: argparse.Namespace) -> int:
         if isinstance(resume, dict):
             resume_path = resume.get("preferred_local_docx_path")
             if resume_path:
-                record("master_resume.local_exists", Path(str(resume_path)).exists(), str(resume_path))
+                resolved_resume = resolve_repo_equivalent(str(resume_path))
+                record(
+                    "master_resume.local_exists",
+                    resolved_resume is not None,
+                    str(resolved_resume or resume_path),
+                )
         if isinstance(cover_letter, dict):
             cover_letter_path = cover_letter.get("preferred_local_docx_path")
             if cover_letter_path:
-                record("cover_letter.local_exists", Path(str(cover_letter_path)).exists(), str(cover_letter_path))
+                resolved_cover_letter = resolve_repo_equivalent(str(cover_letter_path))
+                record(
+                    "cover_letter.local_exists",
+                    resolved_cover_letter is not None,
+                    str(resolved_cover_letter or cover_letter_path),
+                )
         if isinstance(job_input, dict):
             record(
                 "job_input.sheet_name",

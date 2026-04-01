@@ -34,6 +34,13 @@ class ResumeBatchHelpersTest(unittest.TestCase):
         self.assertEqual(config["workspace_name"], "Resumes")
         self.assertIn("source_of_truth", config)
 
+    def test_resolve_repo_equivalent_maps_local_absolute_paths_back_to_repo(self) -> None:
+        resolved = helpers.resolve_repo_equivalent(
+            "/Users/eric/Documents/New project/Resumes/source/EricFaragResume.docx"
+        )
+        self.assertIsNotNone(resolved)
+        self.assertEqual(resolved, helpers.ROOT / "source" / "EricFaragResume.docx")
+
     def test_write_report_emits_expected_sections(self) -> None:
         payload = {
             "title": "Run Summary",
