@@ -1,0 +1,101 @@
+{
+  "workspace_name": "Resumes",
+  "workspace_root": "/Users/eric/Documents/New project/Resumes",
+  "source_of_truth": {
+    "prefer_google_drive": true,
+    "master_resume": {
+      "name": "EricFaragResume",
+      "google_doc_url": "https://docs.google.com/document/d/1biYx3_bwkC4fHXpVtp5evnyTb9NQfLF_w1RIAJ1GZeE",
+      "google_doc_id": "1biYx3_bwkC4fHXpVtp5evnyTb9NQfLF_w1RIAJ1GZeE",
+      "preferred_local_docx_path": "/Users/eric/Documents/New project/Resumes/source/EricFaragResume.docx",
+      "local_candidates_glob": [
+        "/Users/eric/Documents/New project/Resumes/source/EricFaragResume.docx",
+        "/Users/eric/Documents/New project/Resumes/**/*EricFaragResume*"
+      ]
+    },
+    "master_cover_letter": {
+      "name": "CoverLetter",
+      "preferred_local_docx_path": "/Users/eric/Documents/New project/Resumes/source/CoverLetter.docx",
+      "local_candidates_glob": [
+        "/Users/eric/Documents/New project/Resumes/source/CoverLetter.docx",
+        "/Users/eric/Documents/New project/Resumes/**/*CoverLetter*"
+      ]
+    },
+    "job_input": {
+      "name": "JobInput",
+      "google_sheet_url": "https://docs.google.com/spreadsheets/d/1PSErwej8J47sg_sJhN6ptEOFqHNJPz1gkmAqhbOeuf8/edit",
+      "google_sheet_id": "1PSErwej8J47sg_sJhN6ptEOFqHNJPz1gkmAqhbOeuf8",
+      "sheet_name": "Sheet1",
+      "local_candidates_glob": [
+        "/Users/eric/Documents/New project/Resumes/**/*JobInput*"
+      ]
+    }
+  },
+  "paths": {
+    "tmp": "/Users/eric/Documents/New project/Resumes/tmp",
+    "logs": "/Users/eric/Documents/New project/Resumes/logs",
+    "output": "/Users/eric/Documents/New project/Resumes/output",
+    "docs": "/Users/eric/Documents/New project/Resumes/docs",
+    "scripts": "/Users/eric/Documents/New project/Resumes/scripts",
+    "vendor": "/Users/eric/Documents/New project/Resumes/.vendor"
+  },
+  "google_drive_destinations": {
+    "final_output_folder_name": "Resumes",
+    "final_output_folder_url": "https://drive.google.com/drive/folders/1RFctmDz50lOn55NfZpNFXUJCGuulgIh0",
+    "final_output_folder_id": "1RFctmDz50lOn55NfZpNFXUJCGuulgIh0"
+  },
+  "sheet_columns": {
+    "job_link": [
+      "Job Link"
+    ],
+    "company": [
+      "Company"
+    ],
+    "role": [
+      "Role"
+    ],
+    "status": [
+      "Status"
+    ],
+    "priority": [
+      "Priority"
+    ],
+    "notes": [
+      "Notes"
+    ],
+    "output_file": [
+      "Output File",
+      "Ouput File"
+    ],
+    "last_processed": [
+      "Last Processed"
+    ]
+  },
+  "status_rules": {
+    "eligible_statuses": [
+      "",
+      "Pending"
+    ],
+    "skip_statuses": [
+      "Done",
+      "Skip"
+    ],
+    "error_status": "Error",
+    "success_status": "Done"
+  },
+  "priority_order": [
+    "High",
+    "Medium",
+    "Low"
+  ],
+  "output_naming": {
+    "resume_pattern": "EricFaragResume_{company}_{role}_Tailored",
+    "cover_letter_pattern": "EricFaragCoverLetter_{company}_{role}_Tailored",
+    "summary_pattern": "EricFaragApplication_{company}_{role}_Summary"
+  },
+  "folder_rules": {
+    "per_company_subfolders": true,
+    "local_company_folder_pattern": "/Users/eric/Documents/New project/Resumes/output/{company}",
+    "google_drive_company_folder_parent_id": "1RFctmDz50lOn55NfZpNFXUJCGuulgIh0"
+  }
+}
