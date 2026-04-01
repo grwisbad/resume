@@ -1,69 +1,100 @@
-# Resumes Manual Batch Workflow
+# Resume Batch Automation
 
-This workspace is the local execution layer for a manual-run batch resume-tailoring automation.
+This repository is the GitHub-backed development home for a manual-run batch application tailoring workflow.
 
-Google Drive / Google Sheets are the source of truth when accessible:
+It uses:
 
-- Master resume: `EricFaragResume`
-- Master cover letter: `CoverLetter`
-- Input sheet: `JobInput`
-- Final output folder: [Resumes](https://drive.google.com/drive/folders/1RFctmDz50lOn55NfZpNFXUJCGuulgIh0)
+- Google Sheets as the job queue and processing state tracker
+- Google Drive as the preferred source of truth and intended final storage destination
+- local DOCX master files for layout-preserving working copies when Google export is the blocker
+- local helper scripts for safe, repeatable resume and cover-letter generation
 
-Local working master resume now available at:
+## What the system does
 
-- `/Users/eric/Documents/New project/Resumes/source/EricFaragResume.docx`
-- `/Users/eric/Documents/New project/Resumes/source/CoverLetter.docx`
+For each eligible row in `JobInput`, the workflow is designed to:
 
-The local `Resumes` folder is only for:
+1. resolve the source files
+2. read and prioritize eligible jobs
+3. inspect the job posting
+4. tailor a resume
+5. tailor a cover letter
+6. save outputs into a per-company folder
+7. update the sheet
+8. post one visible final manual-run summary
 
-- helper scripts
-- temporary exported files
-- logs
-- generated output resumes and summaries
+## Repository layout
 
-## Key Files
+- [config/resume_batch_config.json](/Users/eric/Documents/New%20project/Resumes/config/resume_batch_config.json): pinned paths, source IDs, naming rules, and sheet aliases
+- [docs/manual_run_automation_prompt.md](/Users/eric/Documents/New%20project/Resumes/docs/manual_run_automation_prompt.md): the high-level run contract for the automation
+- [automations/resume-batch-tailor.toml](/Users/eric/Documents/New%20project/Resumes/automations/resume-batch-tailor.toml): tracked copy of the Codex automation definition
+- [scripts/resume_batch_helpers.py](/Users/eric/Documents/New%20project/Resumes/scripts/resume_batch_helpers.py): helper CLI for path generation, DOCX edits, report writing, config validation, and environment checks
+- [source/EricFaragResume.docx](/Users/eric/Documents/New%20project/Resumes/source/EricFaragResume.docx): local master resume working source
+- [source/CoverLetter.docx](/Users/eric/Documents/New%20project/Resumes/source/CoverLetter.docx): local master cover-letter working source
+- `output/`: generated application artifacts by company
+- `tmp/`: scratch files, replacement plans, and intermediate run artifacts
+- `logs/`: local run logs
 
-- `config/resume_batch_config.json`: pinned source IDs, paths, and sheet-column aliases.
-- `docs/manual_run_automation_prompt.md`: the manual-run automation instructions.
-- `scripts/resume_batch_helpers.py`: safe local helper CLI for DOCX copies, paragraph replacement, report writing, and rendering.
-- `source/EricFaragResume.docx`: local master DOCX working source supplied by the user.
-- `source/CoverLetter.docx`: local master cover-letter DOCX working source supplied by the user.
+## Local development flow
 
-## Output Organization
+Clone the repo, then run:
 
-- Create one local folder per company under `output/`.
-- Put that company's tailored resume, tailored cover letter, and application summary into the same folder.
-- Reuse the same company folder if a later batch generates artifacts for a different role at that same company.
-- The intended mirrored destination in Google Drive is the `Resumes` folder, with one subfolder per company when tooling allows it.
+```bash
+make validate
+make doctor
+make test
+```
 
-## Local Commands
+`make ci` runs the validation and test checks together.
+
+## Helper commands
 
 Inspect a DOCX:
 
 ```bash
-PYTHONPATH=/Users/eric/Documents/New\ project/Resumes/.vendor \
-python3 /Users/eric/Documents/New\ project/Resumes/scripts/resume_batch_helpers.py inspect-docx --path /path/to/file.docx
+python3 scripts/resume_batch_helpers.py inspect-docx --path source/EricFaragResume.docx
 ```
 
-Copy a DOCX:
+Validate pinned config and local source paths:
 
 ```bash
-python3 /Users/eric/Documents/New\ project/Resumes/scripts/resume_batch_helpers.py copy-docx --source /path/to/source.docx --destination /path/to/output.docx
+python3 scripts/resume_batch_helpers.py validate-config
+```
+
+Check local runtime readiness:
+
+```bash
+python3 scripts/resume_batch_helpers.py doctor
+```
+
+Create or reuse a company folder and print output paths:
+
+```bash
+python3 scripts/resume_batch_helpers.py application-paths \
+  --company "MSCI" \
+  --role "Private Assets Product Intern"
 ```
 
 Apply paragraph replacements from a JSON plan:
 
 ```bash
-PYTHONPATH=/Users/eric/Documents/New\ project/Resumes/.vendor \
-python3 /Users/eric/Documents/New\ project/Resumes/scripts/resume_batch_helpers.py replace-paragraphs --path /path/to/input.docx --plan /path/to/plan.json --output /path/to/output.docx
+python3 scripts/resume_batch_helpers.py replace-paragraphs \
+  --path output/MSCI/EricFaragResume_MSCI_Private_Assets_Product_Intern_Tailored.docx \
+  --plan tmp/retry_company_cover/msci_resume_plan.json
 ```
 
-Render a DOCX for page-count validation when local rendering tools exist:
+## GitHub development workflow
 
-```bash
-python3 /Users/eric/Documents/New\ project/Resumes/scripts/resume_batch_helpers.py render-docx --input /path/to/output.docx --output-dir /path/to/render_dir
-```
+- Keep `main` deployable and documented.
+- Make changes on a branch.
+- Run `make ci` before pushing.
+- Open a pull request using the repo template.
+- Use GitHub as the history and collaboration layer for scripts, prompts, config, and automation definitions.
+- Keep generated outputs, logs, and tmp artifacts out of source control.
 
-## Important Safety Rule
+## Operational constraints
 
-If exact layout preservation cannot be validated confidently, the run should mark the row `Error`, write the reason back to the sheet, and include the issue in the final visible Triage summary.
+- Accuracy beats aggressive rewriting.
+- Resume and cover-letter edits must stay truthful.
+- Formatting preservation matters more than clever wording.
+- If exact layout preservation cannot be validated confidently, the run should mark the row `Error` and report the blocker.
+- Some Google Drive actions are still runtime-dependent. If DOCX upload or folder creation is unavailable, the workflow should report that explicitly and preserve the local output folder as the canonical result.

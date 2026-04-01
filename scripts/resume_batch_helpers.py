@@ -21,8 +21,6 @@ VENDOR = ROOT / ".vendor"
 if str(VENDOR) not in sys.path:
     sys.path.insert(0, str(VENDOR))
 
-from docx import Document  # type: ignore
-
 
 def sanitize_piece(value: str, fallback: str = "Unknown") -> str:
     cleaned = re.sub(r"[^A-Za-z0-9]+", "_", (value or "").strip())
@@ -55,6 +53,14 @@ def read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def read_config(path: Path | None = None) -> dict[str, Any]:
+    config_path = path or ROOT / "config" / "resume_batch_config.json"
+    data = read_json(config_path)
+    if not isinstance(data, dict):
+        raise ValueError(f"Config file must contain a JSON object: {config_path}")
+    return data
+
+
 def write_json(data: Any) -> None:
     json.dump(data, sys.stdout, indent=2)
     sys.stdout.write("\n")
@@ -62,6 +68,12 @@ def write_json(data: Any) -> None:
 
 def ensure_parent(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+
+
+def load_document(path: str | Path) -> Any:
+    from docx import Document  # type: ignore
+
+    return Document(path)
 
 
 def copy_run_format(src_run: Any, dst_run: Any) -> None:
@@ -131,7 +143,7 @@ def cmd_copy_docx(args: argparse.Namespace) -> int:
 
 
 def cmd_inspect_docx(args: argparse.Namespace) -> int:
-    document = Document(args.path)
+    document = load_document(args.path)
     payload = []
     for index, paragraph in enumerate(document.paragraphs):
         payload.append(
@@ -174,7 +186,7 @@ def cmd_replace_paragraphs(args: argparse.Namespace) -> int:
         )
         for item in plan.get("replacements", [])
     ]
-    document = Document(args.path)
+    document = load_document(args.path)
     results = []
     for replacement in replacements:
         if replacement.paragraph_index >= len(document.paragraphs):
@@ -269,6 +281,111 @@ def cmd_write_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_validate_config(args: argparse.Namespace) -> int:
+    config_path = Path(args.path) if args.path else ROOT / "config" / "resume_batch_config.json"
+    config = read_config(config_path)
+    checks: list[dict[str, Any]] = []
+
+    def record(name: str, ok: bool, detail: str) -> None:
+        checks.append({"name": name, "ok": ok, "detail": detail})
+
+    required_top_level = [
+        "workspace_name",
+        "workspace_root",
+        "source_of_truth",
+        "paths",
+        "google_drive_destinations",
+        "sheet_columns",
+        "status_rules",
+        "priority_order",
+        "output_naming",
+        "folder_rules",
+    ]
+    for key in required_top_level:
+        record(f"top_level.{key}", key in config, f"Required key `{key}` present.")
+
+    workspace_root = Path(str(config.get("workspace_root", ROOT)))
+    record("workspace_root.exists", workspace_root.exists(), str(workspace_root))
+
+    source_of_truth = config.get("source_of_truth", {})
+    if isinstance(source_of_truth, dict):
+        resume = source_of_truth.get("master_resume", {})
+        cover_letter = source_of_truth.get("master_cover_letter", {})
+        job_input = source_of_truth.get("job_input", {})
+        if isinstance(resume, dict):
+            resume_path = resume.get("preferred_local_docx_path")
+            if resume_path:
+                record("master_resume.local_exists", Path(str(resume_path)).exists(), str(resume_path))
+        if isinstance(cover_letter, dict):
+            cover_letter_path = cover_letter.get("preferred_local_docx_path")
+            if cover_letter_path:
+                record("cover_letter.local_exists", Path(str(cover_letter_path)).exists(), str(cover_letter_path))
+        if isinstance(job_input, dict):
+            record(
+                "job_input.sheet_name",
+                bool(job_input.get("sheet_name")),
+                str(job_input.get("sheet_name", "")),
+            )
+
+    paths = config.get("paths", {})
+    if isinstance(paths, dict):
+        for key, value in paths.items():
+            record(f"paths.{key}", isinstance(value, str) and bool(value), str(value))
+
+    failures = [check for check in checks if not check["ok"]]
+    write_json(
+        {
+            "config_path": str(config_path),
+            "ok": not failures,
+            "checks": checks,
+            "failure_count": len(failures),
+        }
+    )
+    return 0 if not failures else 1
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    config_path = Path(args.config) if args.config else ROOT / "config" / "resume_batch_config.json"
+    config = read_config(config_path)
+    paths = config.get("paths", {})
+    diagnostics = {
+        "workspace_root": str(ROOT),
+        "config_path": str(config_path),
+        "python": sys.executable,
+        "python_version": sys.version.split()[0],
+        "commands": {
+            "soffice": command_exists("soffice"),
+            "pdfinfo": command_exists("pdfinfo"),
+            "pdftoppm": command_exists("pdftoppm"),
+        },
+        "paths": {},
+    }
+    if isinstance(paths, dict):
+        for key, raw_path in paths.items():
+            path = Path(str(raw_path))
+            diagnostics["paths"][key] = {"path": str(path), "exists": path.exists()}
+
+    resume_path = (
+        config.get("source_of_truth", {})
+        .get("master_resume", {})
+        .get("preferred_local_docx_path")
+    )
+    cover_letter_path = (
+        config.get("source_of_truth", {})
+        .get("master_cover_letter", {})
+        .get("preferred_local_docx_path")
+    )
+    diagnostics["master_files"] = {
+        "resume": {"path": str(resume_path), "exists": Path(str(resume_path)).exists() if resume_path else False},
+        "cover_letter": {
+            "path": str(cover_letter_path),
+            "exists": Path(str(cover_letter_path)).exists() if cover_letter_path else False,
+        },
+    }
+    write_json(diagnostics)
+    return 0
+
+
 def command_exists(name: str) -> bool:
     return shutil.which(name) is not None
 
@@ -351,6 +468,20 @@ def build_parser() -> argparse.ArgumentParser:
         default="resume",
     )
     filename_parser.set_defaults(func=cmd_make_filename)
+
+    validate_parser = subparsers.add_parser(
+        "validate-config",
+        help="Validate the pinned JSON config and local source paths.",
+    )
+    validate_parser.add_argument("--path")
+    validate_parser.set_defaults(func=cmd_validate_config)
+
+    doctor_parser = subparsers.add_parser(
+        "doctor",
+        help="Report local workspace readiness for manual batch runs.",
+    )
+    doctor_parser.add_argument("--config")
+    doctor_parser.set_defaults(func=cmd_doctor)
 
     company_parser = subparsers.add_parser(
         "prepare-company-folder",
